@@ -1,13 +1,17 @@
-use std::io::{Read, Seek};
-use std::io::SeekFrom::Current;
-use sha1::{Digest, Sha1};
 use crate::pbo::handle::PBOHandle;
-use crate::pbo::hashing::hash::{pad_hash, PBOHash};
+use crate::pbo::hashing::hash::{PBOHash, pad_hash};
 use crate::pbo::header::BinaryHeader;
 use crate::sign::version::BISignVersion;
+use sha1::{Digest, Sha1};
+use std::io::SeekFrom::Current;
+use std::io::{Read, Seek};
 
 impl PBOHandle {
-    pub fn generate_hash(&mut self, version: BISignVersion, length: u32) -> anyhow::Result<PBOHash> {
+    pub fn generate_hash(
+        &mut self,
+        version: BISignVersion,
+        length: u32,
+    ) -> anyhow::Result<PBOHash> {
         let hash1 = self.checksum.data;
 
         // Seek to the start of the blob
@@ -68,16 +72,53 @@ impl PBOHandle {
 
 fn hash_filenames(headers: &[BinaryHeader]) -> Vec<u8> {
     let mut header_hasher = Sha1::new();
-    for header in headers {
-        if header.size != 0 {
-            header_hasher.update(
-                header
-                    .filename
-                    .to_string()
-                    .replace('/', "\\")
-                    .to_lowercase(),
-            );
-        }
+    let mut filenames: Vec<_> = headers
+        .iter()
+        .filter(|header| header.size != 0)
+        .map(|header| {
+            header
+                .filename
+                .to_string()
+                .replace('/', "\\")
+                .to_lowercase()
+        })
+        .collect();
+    filenames.sort_unstable();
+
+    for filename in filenames {
+        header_hasher.update(filename);
     }
     header_hasher.finalize().to_vec()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pbo::mime::Mime;
+    use binrw::NullString;
+
+    fn header(filename: &str, size: u32) -> BinaryHeader {
+        BinaryHeader {
+            filename: NullString::from(filename.to_owned()),
+            mime: Mime::Blank,
+            original: 0,
+            reserved: 0,
+            timestamp: 0,
+            size,
+        }
+    }
+
+    #[test]
+    fn hash_filenames_sorts_normalized_names() {
+        let headers = [
+            header("z.sqf", 1),
+            header("A.sqf", 1),
+            header("ignored.sqf", 0),
+        ];
+        let mut expected = Sha1::new();
+        expected.update(b"a.sqf");
+        expected.update(b"z.sqf");
+
+        assert_eq!(hash_filenames(&headers), expected.finalize().to_vec());
+    }
 }

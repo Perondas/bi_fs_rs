@@ -48,7 +48,11 @@ fn verify_fails_for_tampered_pbo() {
     let signature = key.sign_pbo(&mut pbo, BISignVersion::V3).unwrap();
     let public_key: BIPublicKey = key.into();
 
-    assert!(!public_key.verify_signature(&mut tampered, &signature).unwrap());
+    assert!(
+        !public_key
+            .verify_signature(&mut tampered, &signature)
+            .unwrap()
+    );
 }
 
 #[test]
@@ -58,7 +62,11 @@ fn verify_fails_with_wrong_key() {
     let signature = test_key().sign_pbo(&mut pbo, BISignVersion::V3).unwrap();
     let other_public_key: BIPublicKey = test_key().into();
 
-    assert!(!other_public_key.verify_signature(&mut pbo, &signature).unwrap());
+    assert!(
+        !other_public_key
+            .verify_signature(&mut pbo, &signature)
+            .unwrap()
+    );
 }
 
 #[test]

@@ -21,10 +21,7 @@ const V3_FILES: [&str; 11] = [
 impl BISignVersion {
     pub fn should_hash_file(&self, name: &str) -> bool {
         let path = PathBuf::from(name);
-        let ext = path
-            .extension()
-            .unwrap_or_default()
-            .to_string_lossy();
+        let ext = path.extension().unwrap_or_default().to_string_lossy();
 
         match self {
             Self::V2 => V2_FILES.contains(&&*ext),

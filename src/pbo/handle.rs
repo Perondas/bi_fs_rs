@@ -1,5 +1,5 @@
 use crate::pbo::{checksum::Checksum, header::BinaryHeader, mime::Mime};
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 use binrw::{BinRead, NullString};
 use std::io::{Read, SeekFrom};
 use std::{collections::HashMap, io::Seek, path::Path};

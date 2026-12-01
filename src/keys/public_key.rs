@@ -4,7 +4,7 @@ use crate::pbo::hashing::hash::PBOHash;
 use crate::sign::signature::BiSignature;
 use anyhow::{Context, Error, Result};
 use binrw::{BinRead, BinWrite, NullString};
-use rsa::{traits::PublicKeyParts, BigUint, RsaPublicKey};
+use rsa::{BigUint, RsaPublicKey, traits::PublicKeyParts};
 use std::io::{Read, Seek, Write};
 
 #[derive(Debug)]
