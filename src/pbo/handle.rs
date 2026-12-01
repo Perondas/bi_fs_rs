@@ -51,12 +51,10 @@ impl PBOHandle {
             files.push(header);
         }
 
-        // Skip past padding bit
-        handle.seek(SeekFrom::Current(1))?;
         let blob_start = handle.stream_position()?;
 
         let blob_size = i64::from(files.iter().map(|f| f.size).sum::<u32>());
-        handle.seek(SeekFrom::Current(blob_size))?;
+        handle.seek(SeekFrom::Current(blob_size + 1))?;
 
         // Get the checksum
         let checksum = Checksum::read(&mut handle)?;

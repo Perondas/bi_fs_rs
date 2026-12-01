@@ -1,8 +1,8 @@
 use std::path::Path;
 
 /// Builds a minimal uncompressed PBO on disk in the layout `PBOHandle::open_file` expects:
-/// version header, properties, file headers, blank terminator header, padding byte,
-/// file blobs, and a 20-byte checksum.
+/// version header, properties, file headers, blank terminator header, file blobs,
+/// a padding byte, and a 20-byte checksum.
 pub fn write_pbo(path: &Path, prefix: Option<&str>, files: &[(&str, &[u8])]) {
     let mut buf: Vec<u8> = Vec::new();
 
@@ -34,13 +34,13 @@ pub fn write_pbo(path: &Path, prefix: Option<&str>, files: &[(&str, &[u8])]) {
     buf.push(0);
     buf.extend([0u8; 20]);
 
-    // Padding byte before the blob
-    buf.push(0);
-
     // File blobs in header order
     for (_, data) in files {
         buf.extend(*data);
     }
+
+    // Padding byte after the blob data
+    buf.push(0);
 
     // 20-byte checksum; not validated on read, only fed into the signature hash
     buf.extend([0xAB; 20]);

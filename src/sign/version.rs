@@ -21,11 +21,15 @@ const V3_FILES: [&str; 11] = [
 impl BISignVersion {
     pub fn should_hash_file(&self, name: &str) -> bool {
         let path = PathBuf::from(name);
-        let ext = path.extension().unwrap_or_default().to_string_lossy();
+        let ext = path
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
 
         match self {
-            Self::V2 => V2_FILES.contains(&&*ext),
-            Self::V3 => V3_FILES.contains(&&*ext),
+            Self::V2 => V2_FILES.contains(&ext.as_str()),
+            Self::V3 => V3_FILES.contains(&ext.as_str()),
         }
     }
 
@@ -35,5 +39,18 @@ impl BISignVersion {
             Self::V2 => "nothing",
             Self::V3 => "gnihton",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn should_hash_file_ignores_extension_case() {
+        assert!(BISignVersion::V3.should_hash_file("config.CFG"));
+        assert!(BISignVersion::V3.should_hash_file("script.SQF"));
+        assert!(BISignVersion::V2.should_hash_file("model.P3D"));
+        assert!(!BISignVersion::V3.should_hash_file("texture.PAA"));
     }
 }
