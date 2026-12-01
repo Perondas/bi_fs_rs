@@ -88,6 +88,20 @@ fn signature_binary_round_trip() {
 
     let mut cursor = Cursor::new(Vec::new());
     signature.to_writer(&mut cursor).unwrap();
+    let bytes = cursor.get_ref();
+    let name_length = "test_authority".len();
+    let key_bytes = (KEY_LENGTH / 8) as usize;
+    let sig1_length_offset = name_length + 1 + 4 + 8 + 4 + 4 + 4 + key_bytes;
+    for offset in [
+        sig1_length_offset,
+        sig1_length_offset + 4 + key_bytes + 4,
+        sig1_length_offset + 4 + key_bytes + 4 + 4 + key_bytes,
+    ] {
+        assert_eq!(
+            u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()),
+            KEY_LENGTH / 8
+        );
+    }
     cursor.set_position(0);
     let read_back = BiSignature::from_reader(&mut cursor).unwrap();
 

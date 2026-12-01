@@ -78,9 +78,12 @@ fn hash_filenames(headers: &[BinaryHeader]) -> Vec<u8> {
         .map(|header| {
             header
                 .filename
-                .to_string()
-                .replace('/', "\\")
-                .to_lowercase()
+                .iter()
+                .map(|byte| match byte {
+                    b'/' => b'\\',
+                    byte => byte.to_ascii_lowercase(),
+                })
+                .collect::<Vec<_>>()
         })
         .collect();
     filenames.sort_unstable();
@@ -118,6 +121,22 @@ mod tests {
         let mut expected = Sha1::new();
         expected.update(b"a.sqf");
         expected.update(b"z.sqf");
+
+        assert_eq!(hash_filenames(&headers), expected.finalize().to_vec());
+    }
+
+    #[test]
+    fn hash_filenames_preserves_non_utf8_bytes() {
+        let headers = [BinaryHeader {
+            filename: NullString(vec![b'F', b'O', b'O', b'/', 0xff, b'.', b'S', b'Q', b'F']),
+            mime: Mime::Blank,
+            original: 0,
+            reserved: 0,
+            timestamp: 0,
+            size: 1,
+        }];
+        let mut expected = Sha1::new();
+        expected.update(b"foo\\\xff.sqf");
 
         assert_eq!(hash_filenames(&headers), expected.finalize().to_vec());
     }

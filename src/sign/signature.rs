@@ -89,12 +89,12 @@ impl From<&BiSignature> for BinaryBiSignature {
             key_length: value.length,
             exponent: value.exponent.to_bytes_le(),
             n: value.n.to_bytes_le(),
-            sig1_len: value.sig1.to_bytes_le().len() as u32,
+            sig1_len: value.length / 8,
             sig1: value.sig1.to_bytes_le(),
             sign_version: value.version,
-            sig2_len: value.sig2.to_bytes_le().len() as u32,
+            sig2_len: value.length / 8,
             sig2: value.sig2.to_bytes_le(),
-            sig3_len: value.sig3.to_bytes_le().len() as u32,
+            sig3_len: value.length / 8,
             sig3: value.sig3.to_bytes_le(),
         }
     }
