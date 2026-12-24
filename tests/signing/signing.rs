@@ -6,8 +6,7 @@ use bi_fs_rs::sign::signature::BiSignature;
 use bi_fs_rs::sign::version::BISignVersion;
 use std::io::Cursor;
 
-mod common;
-use common::write_pbo;
+use super::common::write_pbo;
 
 // Small key so key generation stays fast in debug builds; the signing code
 // is key-size agnostic.
