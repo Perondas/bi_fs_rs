@@ -1,5 +1,6 @@
 use crate::keys::authority::Authority;
 use crate::keys::public_key::BIPublicKey;
+use crate::keys::to_le_bytes_with_len;
 use crate::pbo::hashing::hash::PBOHash;
 use crate::{
     pbo::handle::PBOHandle,
@@ -7,17 +8,17 @@ use crate::{
 };
 use anyhow::{Context, Error, Result};
 use binrw::{BinRead, BinWrite, NullString};
-use rand_core::OsRng;
 use rsa::{
-    BigUint, RsaPrivateKey,
+    BoxedUint, PrivateKey,
     traits::{PrivateKeyParts, PublicKeyParts},
 };
+use sha1::digest::common::getrandom::SysRng;
 use std::io::{Read, Seek, Write};
 
 #[derive(Debug, Clone)]
 pub struct BIPrivateKey {
     pub authority: Authority,
-    key: RsaPrivateKey,
+    key: PrivateKey,
     length: u32,
 }
 
@@ -38,16 +39,16 @@ impl BIPrivateKey {
         let d = self.key.d();
         let n = self.key.n();
 
-        let sig1 = hash1.modpow(d, n);
-        let sig2 = hash2.modpow(d, n);
-        let sig3 = hash3.modpow(d, n);
+        let sig1 = hash1.pow_mod(d, n.as_odd_vartime().unwrap());
+        let sig2 = hash2.pow_mod(d, n.as_odd_vartime().unwrap());
+        let sig3 = hash3.pow_mod(d, n.as_odd_vartime().unwrap());
 
         Ok(BiSignature {
             authority: self.authority.clone(),
             version,
             length: self.length,
             exponent: self.key.e().clone(),
-            n: self.key.n().clone(),
+            n: self.key.n().as_ref().clone(),
             sig1,
             sig2,
             sig3,
@@ -55,9 +56,9 @@ impl BIPrivateKey {
     }
 
     pub fn new(authority: Authority, length: u32) -> Result<Self, Error> {
-        let mut rng = OsRng;
+        let mut rng = SysRng;
 
-        let mut key = RsaPrivateKey::new(&mut rng, length as usize)?;
+        let mut key = PrivateKey::new(&mut rng, length as usize)?;
 
         key.precompute()?;
 
@@ -113,13 +114,13 @@ impl TryFrom<BinaryBiPrivateKey> for BIPrivateKey {
     type Error = Error;
 
     fn try_from(value: BinaryBiPrivateKey) -> Result<Self, Self::Error> {
-        let mut key = RsaPrivateKey::from_components(
-            BigUint::from_bytes_le(&value.n),
-            BigUint::from_bytes_le(&value.exponent),
-            BigUint::from_bytes_le(&value.d),
+        let mut key = PrivateKey::from_components(
+            BoxedUint::from_le_slice(&value.n, value.n.len() as u32 * 8)?,
+            BoxedUint::from_le_slice(&value.exponent, value.exponent.len() as u32 * 8)?,
+            BoxedUint::from_le_slice(&value.d, value.d.len() as u32 * 8)?,
             vec![
-                BigUint::from_bytes_le(&value.p),
-                BigUint::from_bytes_le(&value.q),
+                BoxedUint::from_le_slice(&value.p, value.p.len() as u32 * 8)?,
+                BoxedUint::from_le_slice(&value.q, value.q.len() as u32 * 8)?,
             ],
         )?;
 
@@ -140,14 +141,17 @@ impl From<&BIPrivateKey> for BinaryBiPrivateKey {
             body_len: value.length / 16 * 9 + 20,
             sig_type: *b"RSA2",
             key_length: value.length,
-            exponent: value.key.e().to_bytes_le(),
-            n: value.key.n().to_bytes_le(),
-            p: value.key.primes()[0].to_bytes_le(),
-            q: value.key.primes()[1].to_bytes_le(),
-            dp: value.key.dp().unwrap().to_bytes_le(),
-            dq: value.key.dq().unwrap().to_bytes_le(),
-            qinv: value.key.qinv().unwrap().to_bytes_le().1,
-            d: value.key.d().to_bytes_le(),
+            exponent: to_le_bytes_with_len(value.key.e(), 4),
+            n: to_le_bytes_with_len(value.key.n(), value.length as usize / 8),
+            p: to_le_bytes_with_len(value.key.primes()[0].as_ref(), value.length as usize / 16),
+            q: to_le_bytes_with_len(value.key.primes()[1].as_ref(), value.length as usize / 16),
+            dp: to_le_bytes_with_len(value.key.dp().unwrap(), value.length as usize / 16),
+            dq: to_le_bytes_with_len(value.key.dq().unwrap(), value.length as usize / 16),
+            qinv: to_le_bytes_with_len(
+                &value.key.qinv().unwrap().retrieve(),
+                value.length as usize / 16,
+            ),
+            d: to_le_bytes_with_len(value.key.d(), value.length as usize / 8),
         }
     }
 }

@@ -1,16 +1,17 @@
 use crate::keys::authority::Authority;
+use crate::keys::to_le_bytes_with_len;
 use crate::pbo::handle::PBOHandle;
 use crate::pbo::hashing::hash::PBOHash;
 use crate::sign::signature::BiSignature;
 use anyhow::{Context, Error, Result};
 use binrw::{BinRead, BinWrite, NullString};
-use rsa::{BigUint, RsaPublicKey, traits::PublicKeyParts};
+use rsa::{BoxedUint, PublicKey, traits::PublicKeyParts};
 use std::io::{Read, Seek, Write};
 
 #[derive(Debug)]
 pub struct BIPublicKey {
     pub authority: Authority,
-    key: RsaPublicKey,
+    key: PublicKey,
     length: u32,
 }
 
@@ -25,7 +26,7 @@ impl BIPublicKey {
         binary.write(writer).context("Failed to write public key")
     }
 
-    pub(crate) fn from_parts(authority: Authority, key: RsaPublicKey, length: u32) -> Self {
+    pub(crate) fn from_parts(authority: Authority, key: PublicKey, length: u32) -> Self {
         BIPublicKey {
             authority,
             key,
@@ -39,9 +40,9 @@ impl BIPublicKey {
         let n = self.key.n();
         let e = self.key.e();
 
-        let h1 = sig.sig1.modpow(e, n);
-        let h2 = sig.sig2.modpow(e, n);
-        let h3 = sig.sig3.modpow(e, n);
+        let h1 = sig.sig1.pow_mod(e, n.as_odd_vartime().unwrap());
+        let h2 = sig.sig2.pow_mod(e, n.as_odd_vartime().unwrap());
+        let h3 = sig.sig3.pow_mod(e, n.as_odd_vartime().unwrap());
 
         Ok(h1 == hash1 && h2 == hash2 && h3 == hash3)
     }
@@ -75,9 +76,9 @@ impl TryFrom<BinaryBiPublicKey> for BIPublicKey {
     fn try_from(value: BinaryBiPublicKey) -> Result<Self> {
         Ok(BIPublicKey {
             authority: Authority::try_new(value.authority.to_string())?,
-            key: RsaPublicKey::new(
-                BigUint::from_bytes_le(&value.key),
-                BigUint::from_bytes_le(&value.exponent),
+            key: PublicKey::new(
+                BoxedUint::from_le_slice(&value.key, value.key.len() as u32 * 8)?,
+                BoxedUint::from_le_slice(&value.exponent, value.exponent.len() as u32 * 8)?,
             )?,
             length: value.key_length,
         })
@@ -88,11 +89,11 @@ impl From<&BIPublicKey> for BinaryBiPublicKey {
     fn from(value: &BIPublicKey) -> Self {
         BinaryBiPublicKey {
             authority: NullString::from(value.authority.clone().into_inner()),
-            body_len: 20 + value.key.n().to_bytes_le().len() as u32,
+            body_len: 20 + value.length / 8,
             sig_type: *b"RSA1",
-            key_length: value.key.n().to_bytes_le().len() as u32 * 8,
-            exponent: value.key.e().to_bytes_le(),
-            key: value.key.n().to_bytes_le(),
+            key_length: value.length,
+            exponent: to_le_bytes_with_len(value.key.e(), 4),
+            key: to_le_bytes_with_len(value.key.n(), value.length as usize / 8),
         }
     }
 }

@@ -6,12 +6,11 @@ use bi_fs_rs::sign::signature::BiSignature;
 use bi_fs_rs::sign::version::BISignVersion;
 use std::io::Cursor;
 
-mod common;
-use common::write_pbo;
+use super::common::write_pbo;
 
 // Small key so key generation stays fast in debug builds; the signing code
 // is key-size agnostic.
-const KEY_LENGTH: u32 = 512;
+const KEY_LENGTH: u32 = 1024;
 
 fn test_key() -> BIPrivateKey {
     BIPrivateKey::new(Authority::try_new("test_authority").unwrap(), KEY_LENGTH).unwrap()

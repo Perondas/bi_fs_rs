@@ -1,6 +1,6 @@
 [package]
 name = "bi_fs_rs"
-version = "1.0.4"
+version = "2.0.0"
 edition = "2024"
 authors = ["Perondas <thomas@perondas.dev>"]
 license = "GPL-3.0"
@@ -11,13 +11,14 @@ keywords = ["arma3", "pbo", "bisign", "file-formats"]
 readme = "README.md"
 
 [dependencies]
-anyhow = "1.0.98"
-rsa = "0.9.10"
-sha1 = "0.11.0"
+anyhow = "1.0.105"
+rsa = { version = "0.10.0", optional = true }
+sha1 = { version = "0.11.0", optional = true }
 binrw = "0.15.2"
-nutype = "0.8.0"
-# Must stay on the same rand_core version as the rsa crate
-rand_core = { version = "0.6", features = ["getrandom"] }
+nutype = { version = "0.8.1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
+
+[features]
+sign = ["dep:rsa", "dep:sha1", "dep:nutype"]

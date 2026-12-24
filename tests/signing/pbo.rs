@@ -2,8 +2,7 @@ use bi_fs_rs::pbo::handle::PBOHandle;
 use bi_fs_rs::sign::version::BISignVersion;
 use std::path::{Path, PathBuf};
 
-mod common;
-use common::write_pbo;
+use super::common::write_pbo;
 
 #[test]
 fn opens_pbo_and_lists_files() {
