@@ -1,8 +1,9 @@
 use crate::keys::authority::Authority;
+use crate::keys::to_le_bytes_with_len;
 use crate::sign::version::BISignVersion;
 use anyhow::{Context, Result};
 use binrw::{BinRead, BinWrite, NullString};
-use rsa::BigUint;
+use rsa::BoxedUint;
 use std::io::{Read, Seek, Write};
 
 #[derive(Debug, PartialEq)]
@@ -10,11 +11,11 @@ pub struct BiSignature {
     pub(crate) version: BISignVersion,
     pub(crate) authority: Authority,
     pub(crate) length: u32,
-    pub(crate) exponent: BigUint,
-    pub(crate) n: BigUint,
-    pub(crate) sig1: BigUint,
-    pub(crate) sig2: BigUint,
-    pub(crate) sig3: BigUint,
+    pub(crate) exponent: BoxedUint,
+    pub(crate) n: BoxedUint,
+    pub(crate) sig1: BoxedUint,
+    pub(crate) sig2: BoxedUint,
+    pub(crate) sig3: BoxedUint,
 }
 
 impl BiSignature {
@@ -70,11 +71,11 @@ impl TryFrom<BinaryBiSignature> for BiSignature {
         Ok(Self {
             authority: Authority::try_new(binary.authority.to_string())?,
             length: binary.key_length,
-            exponent: BigUint::from_bytes_le(&binary.exponent),
-            n: BigUint::from_bytes_le(&binary.n),
-            sig1: BigUint::from_bytes_le(&binary.sig1),
-            sig2: BigUint::from_bytes_le(&binary.sig2),
-            sig3: BigUint::from_bytes_le(&binary.sig3),
+            exponent: BoxedUint::from_le_slice(&binary.exponent, binary.exponent.len() as u32 * 8)?,
+            n: BoxedUint::from_le_slice(&binary.n, binary.n.len() as u32 * 8)?,
+            sig1: BoxedUint::from_le_slice(&binary.sig1, binary.sig1.len() as u32 * 8)?,
+            sig2: BoxedUint::from_le_slice(&binary.sig2, binary.sig2.len() as u32 * 8)?,
+            sig3: BoxedUint::from_le_slice(&binary.sig3, binary.sig3.len() as u32 * 8)?,
             version: binary.sign_version,
         })
     }
@@ -84,18 +85,18 @@ impl From<&BiSignature> for BinaryBiSignature {
     fn from(value: &BiSignature) -> Self {
         Self {
             authority: NullString::from(value.authority.clone().into_inner()),
-            body_len: 20 + value.n.to_bytes_le().len() as u32,
+            body_len: 20 + value.length / 8,
             sig_type: *b"RSA1",
             key_length: value.length,
-            exponent: value.exponent.to_bytes_le(),
-            n: value.n.to_bytes_le(),
+            exponent: to_le_bytes_with_len(&value.exponent, 4),
+            n: to_le_bytes_with_len(&value.n, value.length as usize / 8),
             sig1_len: value.length / 8,
-            sig1: value.sig1.to_bytes_le(),
+            sig1: to_le_bytes_with_len(&value.sig1, value.length as usize / 8),
             sign_version: value.version,
             sig2_len: value.length / 8,
-            sig2: value.sig2.to_bytes_le(),
+            sig2: to_le_bytes_with_len(&value.sig2, value.length as usize / 8),
             sig3_len: value.length / 8,
-            sig3: value.sig3.to_bytes_le(),
+            sig3: to_le_bytes_with_len(&value.sig3, value.length as usize / 8),
         }
     }
 }
